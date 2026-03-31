@@ -1,0 +1,33 @@
+{
+  "name": "audio-canary",
+  "version": "0.1.0",
+  "description": "Resilient Web Audio that never dies. Prevents AudioContext from freezing the browser when the audio system is broken.",
+  "main": "audio-canary.js",
+  "module": "audio-canary.js",
+  "type": "module",
+  "exports": {
+    ".": "./audio-canary.js"
+  },
+  "files": [
+    "audio-canary.js"
+  ],
+  "keywords": [
+    "web-audio",
+    "audiocontext",
+    "audio",
+    "canary",
+    "resilience",
+    "watchdog",
+    "coreaudiod",
+    "device-switch",
+    "sinkid",
+    "htmlaudioelement"
+  ],
+  "author": "Robert Alexander",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sonified/audio-canary"
+  },
+  "homepage": "https://github.com/Sonified/audio-canary"
+}

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AudioCanary</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    color: #e0e0e0;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    margin-top: 2rem;
+    font-size: 1.6rem;
+    text-align: center;
+    background: linear-gradient(90deg, #ff6b35, #ffd700, #ff6b35);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 3s linear infinite;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .subtitle {
+    color: #888;
+    font-size: 0.85rem;
+    margin-top: 0.3rem;
+    text-align: center;
+  }
+
+  .speed-zone {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: 400px;
+    max-width: 90vw;
+  }
+
+  .speed-label {
+    font-size: 1.1rem;
+    color: #ffd700;
+    font-weight: bold;
+  }
+
+  .speed-slider {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #333, #ff6b35, #ffd700);
+    outline: none;
+  }
+
+  .speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffd700;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(255, 215, 0, 0.5);
+  }
+
+  .speed-ticks {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 0.7rem;
+    color: #555;
+  }
+
+  .controls {
+    margin-top: 1.2rem;
+    display: flex;
+    gap: 0.8rem;
+  }
+
+  button {
+    padding: 0.6rem 1.8rem;
+    border: 1px solid #333;
+    border-radius: 8px;
+    background: #1a1a24;
+    color: #e0e0e0;
+    font-family: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  button:hover {
+    border-color: #ff6b35;
+    background: #222;
+  }
+
+  button.playing {
+    border-color: #ffd700;
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
+  }
+
+  .status-panel {
+    margin-top: 1.5rem;
+    width: 500px;
+    max-width: 90vw;
+    border: 1px solid #222;
+    border-radius: 10px;
+    background: #111118;
+    padding: 1rem 1.2rem;
+  }
+
+  .status-panel h2 {
+    font-size: 0.9rem;
+    color: #888;
+    margin-bottom: 0.6rem;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid #1a1a1a;
+    font-size: 0.85rem;
+  }
+
+  .status-row:last-child { border-bottom: none; }
+
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 0.4rem;
+  }
+
+  .dot-idle { background: #444; }
+  .dot-ok { background: #4caf50; box-shadow: 0 0 6px rgba(76, 175, 80, 0.5); }
+  .dot-warn { background: #ff9800; box-shadow: 0 0 6px rgba(255, 152, 0, 0.5); }
+  .dot-dead { background: #f44336; box-shadow: 0 0 6px rgba(244, 67, 54, 0.5); }
+  .dot-pulse {
+    background: #2196f3;
+    animation: pulse 0.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { opacity: 0.4; }
+    to { opacity: 1; }
+  }
+
+  .log-panel {
+    margin-top: 1rem;
+    width: 500px;
+    max-width: 90vw;
+    border: 1px solid #222;
+    border-radius: 10px;
+    background: #0d0d12;
+    padding: 0.8rem 1rem;
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.75rem;
+    color: #666;
+    line-height: 1.5;
+    margin-bottom: 2rem;
+  }
+
+  .log-panel .log-ok { color: #4caf50; }
+  .log-panel .log-warn { color: #ff9800; }
+  .log-panel .log-err { color: #f44336; }
+  .log-panel .log-info { color: #2196f3; }
+
+  .tagline {
+    margin-top: 1rem;
+    font-size: 0.75rem;
+    color: #444;
+    text-align: center;
+  }
+
+  a { color: #ff6b35; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<h1>AudioCanary</h1>
+<p class="subtitle">Resilient Web Audio that never dies.</p>
+
+<div class="speed-zone">
+  <div class="speed-label" id="speed-display">1.00x</div>
+  <input type="range" class="speed-slider" id="speed" min="0.1" max="4" step="0.01" value="1">
+  <div class="speed-ticks">
+    <span>0.1x</span><span>1x</span><span>2x</span><span>3x</span><span>4x</span>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="btn-play">Play</button>
+  <button id="btn-stop">Stop</button>
+</div>
+
+<div class="status-panel">
+  <h2>Pipeline Status</h2>
+  <div class="status-row">
+    <span>Canary</span>
+    <span id="s-canary"><span class="dot dot-idle"></span>idle</span>
+  </div>
+  <div class="status-row">
+    <span>AudioContext</span>
+    <span id="s-ctx"><span class="dot dot-idle"></span>none</span>
+  </div>
+  <div class="status-row">
+    <span>Watchdog</span>
+    <span id="s-watchdog"><span class="dot dot-idle"></span>idle</span>
+  </div>
+  <div class="status-row">
+    <span>Recovery</span>
+    <span id="s-recovery"><span class="dot dot-idle"></span>idle</span>
+  </div>
+  <div class="status-row">
+    <span>setSinkId</span>
+    <span id="s-sinkid"><span class="dot dot-idle"></span><span id="s-sinkid-text">--</span></span>
+  </div>
+</div>
+
+<div class="log-panel" id="log"></div>
+
+<p class="tagline">
+  Built by <a href="https://github.com/Sonified">Robert Alexander</a>
+  while making <a href="https://github.com/Sonified/sonara">Sonara</a> (Sounds of NASA).
+</p>
+
+<script type="module">
+import { AudioCanary } from './audio-canary.js';
+
+const AUDIO_FILE = 'freesound_community-canario-canary-68255.mp3';
+
+const speedSlider = document.getElementById('speed');
+const speedDisplay = document.getElementById('speed-display');
+const btnPlay = document.getElementById('btn-play');
+const btnStop = document.getElementById('btn-stop');
+const logPanel = document.getElementById('log');
+
+const sCanary = document.getElementById('s-canary');
+const sCtx = document.getElementById('s-ctx');
+const sWatchdog = document.getElementById('s-watchdog');
+const sRecovery = document.getElementById('s-recovery');
+const sSinkId = document.getElementById('s-sinkid-text');
+
+// -- State --
+let canary = null;
+let audioBuffer = null;
+let sourceNode = null;
+let gain = null;
+let playing = false;
+
+// -- Logging --
+function log(msg, level = '') {
+  const el = document.createElement('div');
+  if (level) el.className = `log-${level}`;
+  el.textContent = `${new Date().toLocaleTimeString()} ${msg}`;
+  logPanel.prepend(el);
+  while (logPanel.children.length > 80) logPanel.lastChild.remove();
+}
+
+function setStatus(el, dotClass, text) {
+  el.innerHTML = `<span class="dot ${dotClass}"></span>${text}`;
+}
+
+// -- Load audio file into buffer --
+async function loadBuffer(ctx) {
+  if (audioBuffer) return audioBuffer;
+  log('Loading canary audio...', 'info');
+  const resp = await fetch(AUDIO_FILE);
+  const arr = await resp.arrayBuffer();
+  audioBuffer = await ctx.decodeAudioData(arr);
+  log(`Loaded (${audioBuffer.duration.toFixed(1)}s, ${audioBuffer.sampleRate} Hz)`, 'ok');
+  return audioBuffer;
+}
+
+// -- Start playback with AudioBufferSourceNode --
+function startSource(ctx) {
+  stopSource();
+
+  gain = ctx.createGain();
+  gain.gain.value = 0.5;
+  gain.connect(ctx.destination);
+
+  sourceNode = ctx.createBufferSource();
+  sourceNode.buffer = audioBuffer;
+  sourceNode.loop = true;
+  sourceNode.playbackRate.value = parseFloat(speedSlider.value);
+  sourceNode.connect(gain);
+  sourceNode.start();
+}
+
+function stopSource() {
+  if (sourceNode) {
+    try { sourceNode.stop(); } catch (_) {}
+    try { sourceNode.disconnect(); } catch (_) {}
+    sourceNode = null;
+  }
+  if (gain) {
+    try { gain.disconnect(); } catch (_) {}
+    gain = null;
+  }
+}
+
+// -- Speed slider --
+speedSlider.addEventListener('input', () => {
+  const v = parseFloat(speedSlider.value);
+  speedDisplay.textContent = v.toFixed(2) + 'x';
+  if (sourceNode) sourceNode.playbackRate.value = v;
+});
+
+// -- Play / Stop --
+btnPlay.addEventListener('click', async () => {
+  if (playing) return;
+
+  if (!canary) {
+    canary = new AudioCanary({
+      canaryTimeout: 200,
+      watchdogInterval: 1000,
+      stallThreshold: 3,
+      recoveryInterval: 500,
+    });
+
+    canary.on('canary-start', () => {
+      setStatus(sCanary, 'dot-pulse', 'probing...');
+      log('Canary: probing audio pipeline...', 'info');
+    });
+    canary.on('canary-ok', () => {
+      setStatus(sCanary, 'dot-ok', 'alive');
+      log('Canary: audio pipeline OK', 'ok');
+    });
+    canary.on('canary-blocked', () => {
+      setStatus(sCanary, 'dot-dead', 'BLOCKED');
+      log('Canary: audio pipeline NOT responding!', 'err');
+    });
+    canary.on('context-created', (ctx) => {
+      setStatus(sCtx, 'dot-ok', `running (sr: ${ctx.sampleRate})`);
+      setStatus(sWatchdog, 'dot-ok', 'monitoring');
+      sSinkId.textContent = ctx.setSinkId ? 'supported' : 'n/a (not Chrome)';
+      log(`AudioContext created (${ctx.sampleRate} Hz)`, 'ok');
+    });
+    canary.on('watchdog-stall', (count) => {
+      setStatus(sWatchdog, 'dot-warn', `stall ${count}/${canary.options.stallThreshold}`);
+      log(`Watchdog: stall detected (${count})`, 'warn');
+    });
+    canary.on('device-lost', () => {
+      setStatus(sCtx, 'dot-dead', 'DEAD');
+      setStatus(sWatchdog, 'dot-dead', 'triggered');
+      setStatus(sRecovery, 'dot-pulse', 'polling...');
+      log('DEVICE LOST - context abandoned (not closed!)', 'err');
+      playing = false;
+      btnPlay.classList.remove('playing');
+      stopSource();
+    });
+    canary.on('device-recovered', (ctx) => {
+      setStatus(sCtx, 'dot-ok', `running (sr: ${ctx.sampleRate})`);
+      setStatus(sWatchdog, 'dot-ok', 'monitoring');
+      setStatus(sRecovery, 'dot-ok', 'recovered!');
+      log('Device RECOVERED!', 'ok');
+    });
+    canary.on('recovery-attempt', () => {
+      log('Recovery: attempting...', 'info');
+    });
+  }
+
+  log('Requesting AudioContext...', 'info');
+  const ctx = await canary.getContext();
+
+  await loadBuffer(ctx);
+
+  playing = true;
+  btnPlay.classList.add('playing');
+
+  startSource(ctx);
+  log('Playing canary! Move that speed slider.', 'ok');
+});
+
+btnStop.addEventListener('click', () => {
+  if (!playing) return;
+  playing = false;
+  btnPlay.classList.remove('playing');
+  stopSource();
+  log('Stopped.', 'info');
+});
+
+// -- Init --
+log('AudioCanary demo ready. Click Play.', 'info');
+setStatus(sCanary, 'dot-idle', 'waiting');
+</script>
+
+</body>
+</html>
